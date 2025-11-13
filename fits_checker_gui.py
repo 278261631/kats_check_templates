@@ -9,6 +9,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, scrolledtext, messagebox
 from pathlib import Path
 import threading
+from datetime import datetime
 from fits_checker import FITSChecker
 
 
@@ -196,7 +197,9 @@ class FITSCheckerGUI:
             
             # 保存报告
             if self.save_report_var.get():
-                report_file = Path("fits_check_report.txt")
+                # 使用时间戳生成文件名
+                timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+                report_file = Path(f"fits_check_report_{timestamp}.txt")
                 with open(report_file, 'w', encoding='utf-8') as f:
                     f.write(report)
                 self.log(f"\n报告已保存到: {report_file.absolute()}")
