@@ -462,38 +462,76 @@ class FITSChecker:
             # 按严重程度分类
             errors = [i for i in issues if i['severity'] == 'error']
             warnings = [i for i in issues if i['severity'] == 'warning']
-            
+
             report_lines.append(f"发现 {len(issues)} 个问题:")
             report_lines.append(f"  - 错误: {len(errors)}")
             report_lines.append(f"  - 警告: {len(warnings)}")
             report_lines.append("")
-            
-            # 列出错误
-            if errors:
-                report_lines.append("【错误】")
-                report_lines.append("-" * 80)
-                for issue in errors:
-                    report_lines.append(f"文件: {issue['file']}")
-                    report_lines.append(f"类型: {issue['type']}")
-                    report_lines.append(f"详情: {issue['detail']}")
+
+            # 按问题类型分组
+            from collections import defaultdict
+            issues_by_type = defaultdict(list)
+            for issue in issues:
+                issues_by_type[issue['type']].append(issue)
+
+            # 定义问题类型的显示顺序和中文名称
+            issue_type_order = [
+                ('文件读取错误', '文件读取错误'),
+                ('数据异常', '数据异常（NaN/Inf）'),
+                ('FOV信息缺失', 'FOV信息缺失'),
+                ('FOV信息异常', 'FOV信息异常'),
+                ('FOV计算失败', 'FOV计算失败'),
+                ('FOV离群值', 'FOV离群值'),
+            ]
+
+            # 按问题类型输出
+            for issue_type, display_name in issue_type_order:
+                if issue_type in issues_by_type:
+                    type_issues = issues_by_type[issue_type]
+
+                    # 按严重程度分类
+                    type_errors = [i for i in type_issues if i['severity'] == 'error']
+                    type_warnings = [i for i in type_issues if i['severity'] == 'warning']
+
+                    # 输出该类型的问题
+                    report_lines.append(f"【{display_name}】")
+                    report_lines.append("-" * 80)
+                    report_lines.append(f"共 {len(type_issues)} 个问题 (错误: {len(type_errors)}, 警告: {len(type_warnings)})")
                     report_lines.append("")
-            
-            # 列出警告
-            if warnings:
-                report_lines.append("【警告】")
-                report_lines.append("-" * 80)
-                for issue in warnings:
-                    report_lines.append(f"文件: {issue['file']}")
-                    report_lines.append(f"类型: {issue['type']}")
-                    report_lines.append(f"详情: {issue['detail']}")
-                    report_lines.append("")
-            
-            # 列出所有有问题的文件路径
-            report_lines.append("【有问题的文件列表】")
+
+                    # 按文件分组显示
+                    files_with_issues = defaultdict(list)
+                    for issue in type_issues:
+                        files_with_issues[issue['file']].append(issue)
+
+                    for file_path in sorted(files_with_issues.keys()):
+                        file_issues = files_with_issues[file_path]
+                        report_lines.append(f"文件: {file_path}")
+                        for issue in file_issues:
+                            severity_mark = "❌" if issue['severity'] == 'error' else "⚠️"
+                            report_lines.append(f"  {severity_mark} {issue['detail']}")
+                        report_lines.append("")
+
+            # 列出所有有问题的文件路径（汇总）
+            report_lines.append("【有问题的文件汇总】")
             report_lines.append("-" * 80)
             problem_files = sorted(set(issue['file'] for issue in issues))
+            report_lines.append(f"共 {len(problem_files)} 个文件存在问题:")
+            report_lines.append("")
             for i, file_path in enumerate(problem_files, 1):
-                report_lines.append(f"{i}. {file_path}")
+                # 统计该文件的问题数
+                file_issue_count = len([iss for iss in issues if iss['file'] == file_path])
+                file_error_count = len([iss for iss in issues if iss['file'] == file_path and iss['severity'] == 'error'])
+                file_warning_count = len([iss for iss in issues if iss['file'] == file_path and iss['severity'] == 'warning'])
+
+                status = f"({file_issue_count}个问题"
+                if file_error_count > 0:
+                    status += f", {file_error_count}个错误"
+                if file_warning_count > 0:
+                    status += f", {file_warning_count}个警告"
+                status += ")"
+
+                report_lines.append(f"{i}. {file_path} {status}")
         
         report_lines.append("")
         report_lines.append("=" * 80)
